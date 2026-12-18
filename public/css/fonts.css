@@ -1,0 +1,44 @@
+/* ==========================================================================
+   PREMNATH N — self-hosted type
+   --------------------------------------------------------------------------
+   These families previously came from fonts.googleapis.com. That stylesheet is
+   render-blocking and lives on a third-party origin, so a slow or blocked font
+   host delayed the first paint of the entire page.
+
+   Serving the same woff2 files from /fonts removes the third-party request.
+
+   Each family is ONE variable font, declared with its axis range rather than a
+   single weight — pinning a variable face to one weight throws away the
+   interpolation. Space Grotesk ships 300-700, so the 800 used by the display
+   headings is synthesised from 700 exactly as it was before.
+
+   font-display: swap so text is never invisible while a face loads.
+   Generated file — regenerate rather than hand-edit.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../fonts/manrope-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../fonts/space-grotesk-var.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}

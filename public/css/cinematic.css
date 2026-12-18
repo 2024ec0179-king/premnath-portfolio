@@ -1,0 +1,681 @@
+/* ==========================================================================
+   PREMNATH N — CINEMATIC MOTION LAYER
+   --------------------------------------------------------------------------
+   Additive only. Layout, typography, palette and copy are untouched; every
+   value below is built from the tokens already declared in style.css.
+
+   The brief asked for a "dark cinematic" atmosphere. This portfolio's identity
+   is snow + madder, and the brief's own final rules forbid recolouring it — so
+   the cinematic vocabulary is expressed as LUMINOUS ON LIGHT rather than as a
+   dark room: a faint madder perspective grid, soft ambient light, and
+   low-opacity particles over the existing snow surface.
+
+   Contents
+     1. background stage (canvas)      5. section headings / rail
+     2. perspective grid plane         6. hover: cards, buttons, nav
+     3. film grain                     7. neon glow
+     4. boot veil / hero beats         8. glitch
+                                       9. reduced motion
+
+   IMPORTANT: every "hidden before reveal" state is scoped to `.js-motion`,
+   a class the page only earns when the motion layer can actually run. If the
+   module graph ever fails, that class is dropped and all content is visible by
+   default. Motion is an enhancement here, never a prerequisite.
+   ========================================================================== */
+
+/* ---------- MOTION TOKENS ---------- */
+:root {
+  --cine-rise: 900ms;
+  --cine-fade: 640ms;
+  --cine-blur: 7px;
+  --cine-grain: 0.04;
+  --cine-grid-line: rgba(163, 22, 33, 0.22);
+  --cine-glow: rgba(163, 22, 33, 0.28);
+}
+
+/* ==========================================================================
+   0. PALETTE-ALIGNED SURFACES & CARDS
+   ========================================================================== */
+.project-card,
+.timeline-card,
+.education-card,
+.stat-card,
+.contact-card,
+.contact-form-card,
+.contact-info-card,
+.modal-box,
+.about-card,
+.cert-card,
+.achievement-card,
+.skill-group {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-light) !important;
+  box-shadow: var(--shadow-md) !important;
+  transition: transform var(--duration-normal) var(--ease),
+              box-shadow var(--duration-normal) var(--ease),
+              border-color var(--duration-normal) var(--ease),
+              background var(--duration-normal) var(--ease);
+}
+
+.project-card:hover,
+.timeline-card:hover,
+.education-card:hover,
+.stat-card:hover,
+.about-card:hover,
+.achievement-card:hover {
+  background: #FFFDFD !important;
+  border-color: var(--color-madder-border) !important;
+  box-shadow: var(--shadow-lg), 0 0 25px rgba(163, 22, 33, 0.08) !important;
+}
+
+.form-input,
+.form-textarea {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text-primary) !important;
+}
+
+.form-input:focus,
+.form-textarea:focus {
+  background: #FFFFFF !important;
+  border-color: var(--color-madder) !important;
+  box-shadow: 0 0 0 3px rgba(163, 22, 33, 0.16) !important;
+}
+
+.modal-overlay {
+  background: rgba(23, 23, 25, 0.5) !important;
+  backdrop-filter: blur(14px);
+}
+
+.portrait-container {
+  background: linear-gradient(145deg, #FFFFFF, var(--bg-snow-subtle)) !important;
+  border: 2px solid rgba(163, 22, 33, 0.35) !important;
+  box-shadow: 0 16px 40px rgba(23, 23, 25, 0.12), 0 4px 12px rgba(163, 22, 33, 0.15) !important;
+}
+
+/* Agentic Build Trigger Button */
+.agentic-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.88rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-madder);
+  background: var(--color-madder-light);
+  border: 1px solid var(--color-madder-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all 0.25s var(--ease);
+  box-shadow: 0 0 15px rgba(163, 22, 33, 0.1);
+}
+
+.agentic-pill-btn:hover {
+  background: rgba(163, 22, 33, 0.14);
+  border-color: var(--color-madder);
+  box-shadow: 0 0 25px rgba(163, 22, 33, 0.2);
+  transform: translateY(-1px);
+}
+
+.agentic-pill-btn .agentic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-madder);
+  box-shadow: 0 0 8px var(--color-madder);
+  animation: agentic-pulse 1.8s infinite ease-in-out;
+}
+
+@keyframes agentic-pulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.3); opacity: 1; }
+}
+
+/* ==========================================================================
+   1. BACKGROUND STAGE (ambient light + floating particles)
+   A transparent fixed canvas. The embers and particles live here; the grid is
+   a CSS plane below, because a plane of thin lines belongs on the compositor
+   rather than in a 2D raster.
+   ========================================================================== */
+.atmo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1600ms var(--ease);
+}
+
+html.is-atmo .atmo {
+  opacity: 1;
+}
+
+/* Content must sit above the background stage. */
+main,
+footer.site-footer {
+  position: relative;
+  z-index: 1;
+}
+
+/* ==========================================================================
+   2. PERSPECTIVE GRID
+   A single 3D plane tilted away from the camera, so the lines converge toward
+   a horizon instead of sitting flat behind the copy.
+
+   Two nested elements on purpose: the outer one owns the perspective and the
+   tilt, the inner one owns the drift. The drift is therefore a plain
+   `translateY` on a compositor layer — animating `background-position` here
+   would repaint a full-viewport surface every frame.
+   ========================================================================== */
+.cine-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2000ms var(--ease);
+  /* Fade the far field out, so the horizon dissolves instead of ending. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 34%, #000 62%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 34%, #000 62%);
+}
+
+html.is-atmo .cine-grid {
+  opacity: 1;
+}
+
+.cine-grid__plane {
+  position: absolute;
+  /* Narrower than a full-bleed plane: the convergence only reads if the cells
+     stay large relative to the viewport. */
+  left: -28%;
+  right: -28%;
+  bottom: -10%;
+  height: 140%;
+  transform-origin: 50% 100%;
+  /* Projected height ≈ H·cosθ · P/(P + H·sinθ). A steeper tilt than this
+     collapses the floor into a thin band at the bottom of the viewport. */
+  transform: perspective(1700px) rotateX(47deg);
+}
+
+.cine-grid__lines {
+  position: absolute;
+  inset: -100% 0;
+  background-image:
+    linear-gradient(to right, var(--cine-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cine-grid-line) 1px, transparent 1px);
+  background-size: 96px 96px;
+  animation: grid-drift 34s linear infinite;
+}
+
+/* Exactly one cell of travel, so the loop point is invisible. */
+@keyframes grid-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, 96px, 0); }
+}
+
+/* A band of light travelling along the floor toward the viewer. */
+.cine-grid__pulse {
+  position: absolute;
+  inset: -30% 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 32%,
+    rgba(163, 22, 33, 0.22) 50%,
+    transparent 68%
+  );
+  animation: grid-pulse 13s linear infinite;
+}
+
+@keyframes grid-pulse {
+  from { transform: translate3d(0, -38%, 0); }
+  to   { transform: translate3d(0, 38%, 0); }
+}
+
+/* Intersections that occasionally glow. Positions are % of the floor plane,
+   so they travel with the perspective as the viewport changes. */
+.cine-grid__node {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: rgba(163, 22, 33, 0.85);
+  box-shadow: 0 0 16px rgba(163, 22, 33, 0.95), 0 0 32px rgba(163, 22, 33, 0.6);
+  opacity: 0.45;
+  animation: node-breathe 11s ease-in-out infinite;
+}
+
+.cine-grid__node:nth-child(1) { left: 18%; top: 52%; animation-delay: 0s; }
+.cine-grid__node:nth-child(2) { left: 61%; top: 66%; animation-delay: 3.4s; }
+.cine-grid__node:nth-child(3) { left: 83%; top: 44%; animation-delay: 6.8s; }
+
+@keyframes node-breathe {
+  0%, 100% { opacity: 0.12; transform: scale(0.8); }
+  50%      { opacity: 0.7;  transform: scale(1.15); }
+}
+
+/* ==========================================================================
+   3. FILM GRAIN
+   Above the content, like a post pass. Oversized and moved on `transform`
+   (compositor only) — animating background-position would repaint the
+   viewport every frame.
+   ========================================================================== */
+.grain-overlay {
+  position: fixed;
+  inset: -70px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: multiply;
+  transition: opacity 1600ms var(--ease);
+  background-repeat: repeat;
+  background-size: 190px 190px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='190'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='190' height='190' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  animation: grain-jitter 720ms steps(1) infinite;
+}
+
+html.is-atmo .grain-overlay {
+  opacity: var(--cine-grain);
+}
+
+@keyframes grain-jitter {
+  0%   { transform: translate3d(0, 0, 0); }
+  20%  { transform: translate3d(-16px, 9px, 0); }
+  40%  { transform: translate3d(11px, -13px, 0); }
+  60%  { transform: translate3d(-9px, -7px, 0); }
+  80%  { transform: translate3d(13px, 11px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* ==========================================================================
+   4. BOOT VEIL — snow, not black (this world is paper, not a dark room)
+   ========================================================================== */
+.boot-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  background: var(--bg-snow);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 620ms var(--ease), visibility 620ms;
+}
+
+html:not(.is-booting) .boot-veil {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Failsafe: if the module graph dies, the visitor is never trapped. */
+html.is-booting .boot-veil {
+  animation: veil-release 460ms var(--ease) 2600ms forwards;
+}
+
+@keyframes veil-release {
+  to { opacity: 0; visibility: hidden; }
+}
+
+.boot-veil__mark {
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 2.4vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text-primary);
+}
+
+.boot-veil__bar {
+  display: block;
+  width: min(126px, 30vw);
+  height: 2px;
+  overflow: hidden;
+  background: var(--border-light);
+  border-radius: 2px;
+}
+
+.boot-veil__bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--color-madder);
+  transition: width 420ms var(--ease);
+}
+
+/* ---------- HERO BEATS ---------- */
+.cine-beat {
+  transition: opacity var(--cine-fade) var(--ease);
+}
+
+.cine-beat--rise {
+  transition:
+    opacity var(--cine-fade) var(--ease),
+    transform var(--cine-rise) var(--ease),
+    filter var(--cine-fade) var(--ease);
+}
+
+.js-motion .cine-beat {
+  opacity: 0;
+}
+
+.js-motion .cine-beat--rise {
+  transform: translateY(22px);
+  filter: blur(var(--cine-blur));
+}
+
+.js-motion .cine-beat.in {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+
+/* Capability badges ripple outward from the first one. */
+.js-motion .hero-capabilities .cap-badge {
+  opacity: 0;
+}
+
+.js-motion .hero-capabilities.in .cap-badge {
+  opacity: 1;
+  animation: cap-arrive 560ms var(--ease) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+@keyframes cap-arrive {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   5. MASKED TEXT REVEALS
+   Each unit sits in its own overflow:hidden box, so words genuinely rise out
+   of a mask. The padding/negative-margin pair gives ascenders and descenders
+   room so they are never clipped by the mask itself.
+   ========================================================================== */
+.sx-line {
+  display: inline-block;
+}
+
+.sx-c,
+.sx-w {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+/* Horizontal breathing room for tight tracking — the glyph must never be
+   clipped by its own mask when letter-spacing is negative. */
+.sx-c {
+  padding: 0 0.03em 0.1em;
+  margin: 0 -0.03em -0.1em;
+}
+
+.sx-w {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.sx-ci,
+.sx-wi {
+  display: inline-block;
+  transition:
+    transform var(--cine-rise) var(--ease),
+    opacity 520ms var(--ease),
+    filter 620ms var(--ease);
+  transition-delay: calc(var(--d, 0) * 1ms);
+}
+
+.js-motion .sx-ci,
+.js-motion .sx-wi {
+  transform: translateY(112%);
+  opacity: 0;
+  filter: blur(9px);
+}
+
+/* 0,3,0 — always wins over the hidden rule above. */
+.js-motion .in .sx-ci,
+.js-motion .in .sx-wi {
+  transform: translateY(0);
+  opacity: 1;
+  filter: blur(0);
+}
+
+/* ---------- section headings ---------- */
+.js-motion .sec-head.reveal {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+.js-motion .sec-head .sec-badge {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.sec-head .sec-badge {
+  transition: opacity 600ms var(--ease) 40ms, transform 760ms var(--ease) 40ms;
+}
+
+.js-motion .sec-head.in .sec-badge {
+  opacity: 1;
+  transform: none;
+}
+
+/* The rule draws itself — same move as the reference's stroke-dashoffset
+   header bracket, without an SVG per section. */
+.js-motion .sec-head .sec-rule {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 1100ms var(--ease) 210ms;
+}
+
+.js-motion .sec-head.in .sec-rule {
+  transform: scaleX(1);
+}
+
+/* ---------- education rail ---------- */
+.js-motion .timeline-container::before {
+  transform: scaleY(0);
+  transform-origin: top center;
+  transition: transform 1200ms var(--ease) 120ms;
+}
+
+.js-motion .timeline-container.in::before {
+  transform: scaleY(1);
+}
+
+/* ==========================================================================
+   6. HOVER
+   ========================================================================== */
+/* Pointer light inside project cards. */
+.project-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    260px circle at var(--x, 50%) var(--y, 0%),
+    rgba(163, 22, 33, 0.09),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 340ms var(--ease);
+}
+
+.project-card:hover::after {
+  opacity: 1;
+}
+
+/* ---------- buttons: sheen + accent glow + press ---------- */
+.btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -140%;
+  width: 55%;
+  transform: skewX(-18deg);
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transition: left 720ms var(--ease);
+}
+
+.btn:hover::after {
+  left: 145%;
+}
+
+.btn-secondary::after {
+  background: linear-gradient(90deg, transparent, rgba(163, 22, 33, 0.09), transparent);
+}
+
+.btn-primary:hover,
+.btn-resume:hover {
+  box-shadow:
+    0 10px 26px rgba(163, 22, 33, 0.26),
+    0 0 0 1px rgba(163, 22, 33, 0.18);
+}
+
+.btn:active,
+.btn-primary:active,
+.btn-secondary:active,
+.btn-resume:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* ---------- navigation underline reveal ----------
+   `::after` is the existing active dash, so the hover underline uses
+   `::before` and the two can coexist. */
+.nav-link::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 0;
+  height: 1.5px;
+  border-radius: 2px;
+  background-color: var(--color-madder);
+  transform: translateX(-50%);
+  opacity: 0.55;
+  transition: width 300ms var(--ease);
+}
+
+/* Skip the active item: it already carries its own dash, and two marks at the
+   same baseline read as a mistake. */
+.nav-link:hover:not(.active)::before {
+  width: 42%;
+}
+
+/* ==========================================================================
+   7. NEON GLOW
+   `drop-shadow` rather than `text-shadow`: the text lives inside overflow
+   masks, so a text-shadow would be clipped at every glyph box. A filter is
+   applied to the composited result, so the glow sits outside the masks.
+   Applied to selected headings only.
+   ========================================================================== */
+.hero-heading .sx-line,
+.sec-title {
+  filter: drop-shadow(0 0 14px rgba(163, 22, 33, 0.14));
+}
+
+.about-intro-lead {
+  filter: drop-shadow(0 0 12px rgba(163, 22, 33, 0.09));
+}
+
+/* ==========================================================================
+   8. GLITCH
+   Short, rare, and never on body copy. The horizontal displacement is on the
+   heading; the RGB split is on the inner glyph spans (the only elements that
+   actually carry text). Masks open for the duration so the split is not
+   clipped per glyph.
+   ========================================================================== */
+@keyframes glitch-shift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-2px, 0, 0) skewX(0.5deg); }
+  26% { transform: translate3d(2px, 0, 0); }
+  40% { transform: translate3d(-1px, 0, 0); }
+  56% { transform: translate3d(1px, 0, 0) skewX(-0.4deg); }
+  74% { transform: translate3d(-1px, 0, 0); }
+  88% { transform: translate3d(1px, 0, 0); }
+}
+
+@keyframes glitch-split {
+  0%, 100% { text-shadow: none; }
+  12% { text-shadow: -2px 0 rgba(163, 22, 33, 0.7), 2px 0 rgba(23, 23, 25, 0.45); }
+  40% { text-shadow: 2px 0 rgba(163, 22, 33, 0.55), -2px 0 rgba(23, 23, 25, 0.35); }
+  66% { text-shadow: -1px 0 rgba(163, 22, 33, 0.45), 1px 0 rgba(23, 23, 25, 0.25); }
+}
+
+.hero-heading.is-glitch,
+.sec-title.is-glitch {
+  animation: glitch-shift 460ms steps(3, end);
+}
+
+.hero-heading.is-glitch .sx-ci,
+.sec-title.is-glitch .sx-wi {
+  animation: glitch-split 460ms steps(2, end);
+}
+
+.hero-heading.is-glitch .sx-c,
+.sec-title.is-glitch .sx-w {
+  overflow: visible;
+}
+
+/* ==========================================================================
+   9. REDUCED MOTION
+   Everything lands on its finished state and holds still. The background still
+   paints once, statically, so the page keeps its depth.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .js-motion .cine-beat,
+  .js-motion .cine-beat--rise,
+  .js-motion .sx-ci,
+  .js-motion .sx-wi {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+
+  .js-motion .hero-capabilities .cap-badge {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+
+  .js-motion .sec-head .sec-badge,
+  .js-motion .sec-head.in .sec-badge {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .js-motion .sec-head .sec-rule,
+  .js-motion .timeline-container::before {
+    transform: none !important;
+  }
+
+  .grain-overlay,
+  .cine-grid__lines,
+  .cine-grid__pulse,
+  .cine-grid__node {
+    animation: none !important;
+  }
+
+  .hero-heading.is-glitch,
+  .sec-title.is-glitch {
+    animation: none !important;
+  }
+
+  .project-card::after,
+  .btn::after,
+  .nav-link::before {
+    display: none;
+  }
+}
