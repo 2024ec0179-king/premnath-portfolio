@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Local secrets — NEVER commit this
+.env
+
+# SQLite database and data directory
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# macOS / Windows junk
+.DS_Store
+Thumbs.db
+
+# Editor folders
+.vscode/
+.idea/
+
+# Local backups — never deploy these
+*.prefix-backup
+*.bak
+
+# npm logs
+npm-debug.log*
+
+.vercel

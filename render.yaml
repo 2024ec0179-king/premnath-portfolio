@@ -1,0 +1,45 @@
+# Render.com blueprint — deploy via "New > Blueprint" pointing at this repo.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: premnath-portfolio
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      # node:sqlite needs Node 22.5+; pin the major so a host default can't
+      # drop us onto an older runtime where the app will not boot.
+      - key: NODE_VERSION
+        value: "22"
+
+      # Anonymise visitor IPs stored in the database
+      - key: IP_SALT
+        generateValue: true
+
+      # ── SMTP ─────────────────────────────────────────────────────────────────
+      # Fill these in the Render dashboard → Service → Environment tab,
+      # or add them as secret env vars after the first deploy.
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_SECURE
+        value: "true"
+      - key: SMTP_USER
+        value: 17prem17@gmail.com
+      - key: SMTP_PASS
+        sync: false        # ← Render will prompt you to set this secret manually
+
+    # ── Persistent SQLite storage ────────────────────────────────────────────
+    # Render's free plan does NOT have persistent disks.
+    # Upgrade to the $7/mo Starter plan and uncomment below to keep messages
+    # across deploys. Without this, the DB resets on every deploy.
+    # disk:
+    #   name: portfolio-data
+    #   mountPath: /data
+    #   sizeGB: 1
+    # Then also add this env var:
+    # - key: DATA_DIR
+    #   value: /data
